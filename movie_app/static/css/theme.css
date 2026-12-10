@@ -1,0 +1,52 @@
+:root {
+    color-scheme: dark;
+    --bg: #14181c;
+    --surface: #202830;
+    --surface-raised: #27313a;
+    --input: #2c3440;
+    --text: #ffffff;
+    --muted: #99aabb;
+    --border: #456078;
+    --green: #00c030;
+    --green-hover: #00a829;
+    --orange: #ff8000;
+    --blue: #40bcf4;
+    --danger: #ff6b6b;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: Inter, "Segoe UI", Arial, sans-serif;
+    --content-width: 1280px;
+    --shadow: 0 16px 36px rgb(0 0 0 / 24%);
+}
+
+html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f2f5f6;
+    --surface: #ffffff;
+    --surface-raised: #e7eef0;
+    --input: #edf2f4;
+    --text: #172127;
+    --muted: #526671;
+    --border: #a9bdc7;
+    --green: #008f2a;
+    --green-hover: #007b24;
+    --shadow: 0 12px 30px rgb(23 33 39 / 10%);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 var(--sans);
+    min-height: 100vh;
+}
+body, button, input, select, textarea { font-family: var(--sans); }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font-size: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+img { max-width: 100%; }
+h1, h2, h3, h4 { line-height: 1.15; }
+h1, h2 { font-family: var(--serif); font-weight: 500; letter-spacing: -.025em; }
+::selection { color: #fff; background: var(--green); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }

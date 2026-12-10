@@ -1,9 +1,9 @@
 
 import json
+import os
 import re
 import time
 
-from getpass import getpass
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -11,7 +11,9 @@ from urllib.error import HTTPError
 from movie_app.app import run
 
 
-TOKEN = getpass("TMDB Access Token: ").strip()
+TOKEN = os.getenv("TMDB_ACCESS_TOKEN", "").strip()
+if not TOKEN:
+    raise SystemExit("TMDB_ACCESS_TOKEN must be set in the project .env file.")
 
 # Bearer гэж давхар оруулсан бол арилгах
 if TOKEN.lower().startswith("bearer "):
@@ -150,7 +152,7 @@ def main():
             saved = run("""
                 MATCH (m:Movie)
                 WHERE elementId(m) = $id
-                  AND (m.image IS NULL OR trim(m.image) = '' OR NOT (m.image STARTS WITH 'https://'))
+                  AND (m.image IS NULL OR trim(m.image) = '')
                 SET m.image = $poster,
                     m.tmdb_id = $tmdb_id
                 RETURN m.title AS title

@@ -1,1 +1,39 @@
-{% extends 'base.html' %}{% block title %}{{ p.name }} · {% endblock %}{% block c %}<section class="card" style="padding:28px;display:flex;gap:24px;align-items:center"><img class="detail-poster" style="width:160px;border-radius:16px" src="{{ img_url(p.image) }}" alt="{{ p.name }}" loading="lazy"><div><span class="badge">PERSON</span><h1>{{ p.name }}</h1><p class="muted">Төрсөн он: {{ p.born or 'Тодорхойгүй' }}</p>{% if user and user.role=='admin' %}<div class="actions"><a class="btn btn-primary" href="{{ url_for('person_form',n=p.name) }}">Засах</a><form method="post" action="{{ url_for('person_delete',n=p.name) }}" onsubmit="return confirm('Устгах уу?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger">Устгах</button></form></div>{% endif %}</div></section>{% for k,label in DONE.items() %}{% if groups[k] %}<section style="margin-top:30px"><h2>{{ label }}</h2><div class="grid">{% for f in groups[k] %}<a class="card" style="padding:16px" href="{{ url_for('movie',t=f.title) }}"><b>{{ f.title }}</b><div class="muted">{{ f.year }}{% if f.roles %} · {{ f.roles|join(', ') }}{% endif %}</div></a>{% endfor %}</div></section>{% endif %}{% endfor %}{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block c %}
+<div class="page-shell">
+    <section class="person-hero">
+        <img src="{{ img_url(p.image) }}" data-fallback="{{ img_url(None) }}" alt="{{ p.name }}" fetchpriority="high">
+        <div>
+            <p class="eyebrow">КИНО БҮТЭЭГЧ</p>
+            <h1>{{ p.name }}</h1>
+            <p class="muted">Төрсөн он: {{ p.born or 'Тодорхойгүй' }}</p>
+            {% if user and user.role == 'admin' %}
+            <div class="form-actions">
+                <a class="button button-quiet" href="{{ url_for('person_form', n=p.name) }}">Мэдээлэл засах</a>
+                <form method="post" action="{{ url_for('person_delete', n=p.name) }}" onsubmit="return confirm('Энэ хүнийг устгах уу?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="button button-danger" type="submit">Устгах</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    {% for role, label in DONE.items() %}
+        {% if groups[role] %}
+        <section class="shelf-section">
+            <div class="section-heading"><div><p class="eyebrow">КИНОГРАФ</p><h2>{{ label }}</h2></div></div>
+            <div class="person-film-list">
+                {% for film in groups[role] %}
+                <a class="person-film" href="{{ url_for('movie', t=film.title) }}">
+                    <strong>{{ film.title }}</strong>
+                    <small>{{ film.year or 'Он тодорхойгүй' }}{% if film.roles %} · {{ film.roles|join(', ') }}{% endif %}</small>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,1 +1,42 @@
-{% extends 'base.html' %}{% block title %}Dashboard · {% endblock %}{% block c %}<section class="hero"><span class="badge">ADMIN CONSOLE</span><h1>Тойм</h1><p class="muted">MovieDB-ийн өгөгдөл, үнэлгээ, удирдлага.</p></section><div class="grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:30px"><div class="card" style="padding:20px"><span class="muted">Нийт кино</span><h2>{{ counts.movies }}</h2></div><div class="card" style="padding:20px"><span class="muted">Нийт хүн</span><h2>{{ counts.people }}</h2></div><div class="card" style="padding:20px"><span class="muted">Нийт хэрэглэгч</span><h2>{{ counts.users }}</h2></div><div class="card" style="padding:20px"><span class="muted">Нийт үнэлгээ</span><h2>{{ counts.reviews }}</h2></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:20px"><section class="card" style="padding:20px"><h2>Өндөр үнэлгээтэй</h2>{% for x in top %}<a class="search-item" href="{{ url_for('movie',t=x.m.title) }}"><img src="{{ img_url(x.m.image) }}" class="search-item img"><span><b>{{ x.m.title }}</b><small>{{ '%.0f'|format(x.avg) }}% · {{ x.votes }} үнэлгээ</small></span></a>{% else %}<p class="muted">Мэдээлэл алга.</p>{% endfor %}</section><section class="card" style="padding:20px"><h2>Сүүлд нэмэгдсэн</h2>{% for x in latest %}<a class="search-item" href="{{ url_for('movie',t=x.m.title) }}"><img src="{{ img_url(x.m.image) }}" class="search-item img"><span><b>{{ x.m.title }}</b><small>{{ x.m.released }}</small></span></a>{% endfor %}</section></div><div class="actions" style="margin-top:24px"><a class="btn btn-primary" href="{{ url_for('movie_form') }}">＋ Кино нэмэх</a><a class="btn btn-ghost" href="{{ url_for('person_form') }}">＋ Хүн нэмэх</a><a class="btn btn-ghost" href="{{ url_for('crew') }}">Баг удирдах</a></div>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Удирдлагын самбар{% endblock %}
+{% block c %}
+<div class="page-shell catalog-page">
+    <header class="page-heading">
+        <p class="eyebrow">MOVIEDB · ADMIN</p>
+        <h1>Удирдлагын самбар</h1>
+        <p>Өгөгдлийн сангийн бодит тойм болон бүртгэлээ удирдана.</p>
+    </header>
+    <section class="admin-grid" aria-label="Өгөгдлийн сангийн тойм">
+        <div class="stat-card"><span>Кино</span><strong>{{ counts.movies }}</strong></div>
+        <div class="stat-card"><span>Хүн</span><strong>{{ counts.people }}</strong></div>
+        <div class="stat-card"><span>Хэрэглэгч</span><strong>{{ counts.users }}</strong></div>
+        <div class="stat-card"><span>Үнэлгээ</span><strong>{{ counts.reviews }}</strong></div>
+    </section>
+    <section class="admin-panels">
+        <div class="admin-panel">
+            <h2>Өндөр үнэлгээтэй</h2>
+            {% for item in top %}
+            <a class="admin-list-item" href="{{ url_for('movie', t=item.m.title) }}">
+                <img src="{{ img_url(item.m.image) }}" data-fallback="{{ img_url(None) }}" alt="" loading="lazy">
+                <span><strong>{{ item.m.title }}</strong><small>{{ '%.0f'|format(item.avg) }}% · {{ item.votes }} үнэлгээ</small></span>
+            </a>
+            {% else %}<p class="muted">Үнэлгээ хараахан алга.</p>{% endfor %}
+        </div>
+        <div class="admin-panel">
+            <h2>Сүүлд нэмэгдсэн кино</h2>
+            {% for item in latest %}
+            <a class="admin-list-item" href="{{ url_for('movie', t=item.m.title) }}">
+                <img src="{{ img_url(item.m.image) }}" data-fallback="{{ img_url(None) }}" alt="" loading="lazy">
+                <span><strong>{{ item.m.title }}</strong><small>{{ item.m.released or 'Он тодорхойгүй' }}</small></span>
+            </a>
+            {% else %}<p class="muted">Бүртгэл алга.</p>{% endfor %}
+        </div>
+    </section>
+    <div class="form-actions">
+        <a class="button button-green" href="{{ url_for('movie_form') }}">＋ Кино нэмэх</a>
+        <a class="button button-quiet" href="{{ url_for('person_form') }}">＋ Хүн нэмэх</a>
+        <a class="button button-quiet" href="{{ url_for('crew') }}">Киноны баг удирдах</a>
+    </div>
+</div>
+{% endblock %}

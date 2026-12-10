@@ -1,0 +1,57 @@
+{% macro movie_cards(items) -%}
+<div class="poster-grid">
+    {% for item in items %}
+    <article class="poster-card">
+        <a href="{{ item.url }}">
+            <span class="poster-frame">
+                <img class="poster-image" src="{{ img_url(item.img) }}" data-fallback="{{ img_url(None) }}" alt="{{ item.name }}" loading="lazy">
+                <span class="poster-overlay">
+                    <span class="poster-title">{{ item.name }}</span>
+                    <span class="poster-subtitle">{{ item.sub }}</span>
+                    {% if item.rating is not none %}
+                    <span class="poster-rating">{{ item.rating }}%{% if item.votes is defined %} · {{ item.votes }} үнэлгээ{% endif %}</span>
+                    {% else %}
+                    <span class="poster-rating">Үнэлгээгүй</span>
+                    {% endif %}
+                </span>
+            </span>
+            <span class="poster-caption">
+                <strong>{{ item.name }}</strong>
+                <span>{% if item.rating is not none %}{{ item.rating }}%{% else %}{{ item.sub }}{% endif %}</span>
+            </span>
+        </a>
+        {% if user %}
+        <div class="poster-actions">
+            <form method="post" action="{{ url_for('movie_collection') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="title" value="{{ item.name }}">
+                <input type="hidden" name="action" value="watchlist">
+                <button type="submit" aria-label="{{ item.name }} киног үзэх жагсаалтад нэмэх" title="Үзэх жагсаалт">＋</button>
+            </form>
+            <form method="post" action="{{ url_for('movie_collection') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="title" value="{{ item.name }}">
+                <input type="hidden" name="action" value="like">
+                <button type="submit" aria-label="{{ item.name }} кино таалагдсанд нэмэх" title="Таалагдсан">♡</button>
+            </form>
+        </div>
+        {% endif %}
+    </article>
+    {% else %}
+    <p class="empty-state">Одоогоор мэдээлэл алга.</p>
+    {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro person_cards(items) -%}
+<div class="person-grid">
+    {% for item in items %}
+    <a class="person-card" href="{{ item.url }}">
+        <img src="{{ img_url(item.img) }}" data-fallback="{{ img_url(None) }}" alt="{{ item.name }}" loading="lazy">
+        <span><strong>{{ item.name }}</strong><small>{{ item.sub if item.sub is defined else item.credits ~ ' кино' }}</small></span>
+    </a>
+    {% else %}
+    <p class="empty-state">Одоогоор мэдээлэл алга.</p>
+    {% endfor %}
+</div>
+{%- endmacro %}

@@ -1,1 +1,23 @@
-{% extends 'base.html' %}{% block title %}{{ title }} · {% endblock %}{% block c %}<form method="post" enctype="multipart/form-data" class="card form-card"><h1>{{ title }}</h1><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% for n,l,t,v in fields %}<label style="display:block;margin-top:14px">{{ l }}</label><input class="input" style="width:100%" name="{{ n }}" type="{{ t }}" {% if t!='file' %}value="{{ v }}"{% else %}accept="image/*"{% endif %} {% if n in ('title','name') %}required{% endif %}>{% endfor %}<button class="btn btn-primary" style="margin-top:20px">Хадгалах</button></form>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block c %}
+<div class="form-page">
+    <form method="post" enctype="multipart/form-data" class="form-panel">
+        <p class="eyebrow">УДИРДЛАГА · БҮРТГЭЛ</p>
+        <h1>{{ title }}</h1>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for name, label, input_type, value in fields %}
+        <div class="form-field">
+            <label for="field-{{ name }}">{{ label }}</label>
+            <input class="input" id="field-{{ name }}" name="{{ name }}" type="{{ input_type }}"
+                   {% if input_type != 'file' %}value="{{ value }}"{% else %}accept="image/*"{% endif %}
+                   {% if name in ('title', 'name') %}required{% endif %}>
+        </div>
+        {% endfor %}
+        <div class="form-actions">
+            <button class="button button-green" type="submit">Хадгалах</button>
+            <a class="button button-quiet" href="{{ url_for('index') }}">Буцах</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

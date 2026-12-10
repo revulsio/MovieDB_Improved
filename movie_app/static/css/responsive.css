@@ -1,0 +1,72 @@
+@media (max-width: 1120px) {
+    .site-nav { gap: 18px; }
+    .nav-content { gap: 12px; }
+    .nav-link { padding-inline: 7px; font-size: .86rem; }
+    .site-search { max-width: 220px; }
+    .poster-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1050px) {
+    .site-nav { width: min(100% - 32px, var(--content-width)); min-height: 64px; flex-wrap: wrap; gap: 10px; padding: 10px 0; }
+    .menu-toggle { display: grid; order: 2; gap: 4px; width: 40px; height: 40px; align-content: center; margin-left: auto; padding: 9px; color: var(--text); background: transparent; border: 1px solid var(--border); border-radius: 4px; }
+    .menu-toggle span { display: block; height: 2px; background: currentColor; }
+    .nav-content { display: none; order: 3; flex-basis: 100%; align-items: stretch; padding: 8px 0 4px; }
+    .nav-content.is-open { display: grid; }
+    .nav-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+    .nav-link { padding: 10px; }
+    .site-search { order: 2; width: 100%; max-width: none; }
+    .nav-account { justify-content: flex-start; }
+    .site-header--home { position: absolute; }
+    .site-header--home.is-stuck { position: fixed; }
+    .cinema-hero { min-height: 660px; min-height: 78svh; }
+    .hero-content { width: min(100% - 36px, var(--content-width)); margin-top: 105px; }
+    .page-shell { width: min(100% - 36px, var(--content-width)); }
+    .poster-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .detail-content-grid { grid-template-columns: 150px minmax(0, 1fr); gap: 24px; }
+    .detail-aside { grid-column: 1 / -1; }
+    .crew-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+    .site-nav { width: calc(100% - 28px); }
+    .nav-content { gap: 10px; }
+    .nav-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nav-account { flex-wrap: wrap; gap: 10px; }
+    .cinema-hero { min-height: 620px; min-height: 82svh; align-items: end; }
+    .hero-shade { background: linear-gradient(0deg, #14181c 2%, rgb(20 24 28 / 82%) 45%, rgb(20 24 28 / 25%) 100%); }
+    .hero-content { width: calc(100% - 32px); margin: 110px auto 82px; }
+    .hero-content h1 { font-size: clamp(2.7rem, 13vw, 4rem); }
+    .hero-scroll { right: 16px; bottom: 22px; }
+    .page-shell { width: calc(100% - 32px); }
+    .shelf-section { padding-top: 24px; }
+    .section-heading { align-items: start; }
+    .section-heading .text-link { margin-top: 5px; font-size: .8rem; }
+    .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+    .poster-overlay { display: none; }
+    .poster-actions { opacity: 1; transform: none; }
+    .poster-caption { display: grid; gap: 0; }
+    .poster-caption span { font-size: .78rem; }
+    .person-grid, .review-grid { grid-template-columns: 1fr; }
+    .detail-backdrop { min-height: 0; }
+    .detail-shell { width: calc(100% - 32px); padding: 110px 0 24px; }
+    .detail-topline { align-items: end; gap: 16px; }
+    .detail-poster { width: 112px; }
+    .detail-intro h1 { font-size: 2rem; }
+    .detail-content-grid { width: calc(100% - 32px); grid-template-columns: 1fr; gap: 20px; padding-top: 12px; }
+    .detail-aside { grid-column: auto; }
+    .detail-tabs { gap: 14px; overflow-x: auto; }
+    .detail-tabs a { white-space: nowrap; font-size: .75rem; }
+    .crew-grid { grid-template-columns: 1fr; }
+    .person-hero { grid-template-columns: 84px 1fr; gap: 16px; margin: 24px auto; padding: 17px; }
+    .person-hero img { width: 84px; height: 84px; }
+    .person-film-list { grid-template-columns: 1fr; }
+    .admin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-panels { grid-template-columns: 1fr; }
+    .form-page { width: calc(100% - 28px); margin: 24px auto; }
+    .form-panel, .auth-card { padding: 21px; }
+    .error-panel { width: calc(100% - 28px); padding: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

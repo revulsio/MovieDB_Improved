@@ -1,4 +1,161 @@
-{% extends 'base.html' %}{% block title %}{{ m.title }} · {% endblock %}{% block c %}
-<section class="detail-hero"><img class="backdrop" src="{{ img_url(m.backdrop or m.image) }}" alt=""><div class="detail-content"><img class="detail-poster" src="{{ img_url(m.image) }}" alt="{{ m.title }}" loading="lazy"><div><span class="badge">{{ m.released or 'Он тодорхойгүй' }}</span><h1>{{ m.title }}</h1><p class="muted">{{ m.tagline or 'Киноны дэлгэрэнгүй мэдээлэл' }}</p><div style="display:flex;align-items:center;gap:18px;margin:20px 0"><div class="progress" style="--value:{{ stat.avg or 0 }}" data-value="{{ '%.0f'|format(stat.avg or 0) }}"></div><span class="muted">{{ stat.n }} үнэлгээ</span></div>{% if user and user.role=='admin' %}<div class="actions"><a class="btn btn-primary" href="{{ url_for('movie_form',t=m.title) }}">Засах</a><a class="btn btn-ghost" href="{{ url_for('crew',movie=m.title) }}">Гишүүн нэмэх</a><form method="post" action="{{ url_for('movie_delete',t=m.title) }}" onsubmit="return confirm('Устгах уу?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger">Устгах</button></form></div>{% endif %}</div></div></section>
-<section style="margin-top:30px"><h2>Бүтээлч баг</h2><div class="crew-grid">{% for k,label in ROLE_PL.items() %}{% for c in crew[k] %}<div class="crew-card"><a href="{{ url_for('person',n=c.name) }}"><img class="avatar" src="{{ img_url(c.image) if c.image is defined else img_url(None) }}" loading="lazy"><b>{{ c.name }}</b><div class="muted">{{ label }}{% if c.roles %}<br>{{ c.roles|join(', ') }}{% endif %}</div></a>{% if user and user.role=='admin' %}<form method="post" action="{{ url_for('crew_edit') }}" style="clear:both;padding-top:12px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="movie" value="{{ m.title }}"><input type="hidden" name="person" value="{{ c.name }}"><input type="hidden" name="rel" value="{{ k }}"><input class="input" name="roles" value="{{ c.roles|join(', ') if c.roles else '' }}" placeholder="Дүрийн нэр"><button class="btn btn-ghost" style="margin-top:6px">Хадгалах</button></form><form method="post" action="{{ url_for('crew_remove') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="movie" value="{{ m.title }}"><input type="hidden" name="person" value="{{ c.name }}"><input type="hidden" name="rel" value="{{ k }}"><button class="btn btn-danger" style="margin-top:6px">Холбоос устгах</button></form>{% endif %}</div>{% endfor %}{% endfor %}</div></section>
-<section style="margin-top:38px"><h2>Үнэлгээ ба сэтгэгдэл</h2>{% if user %}<form method="post" action="{{ url_for('movie_review') }}" class="card form-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="title" value="{{ m.title }}"><label>Таны үнэлгээ: <b id="rating-value">{{ mine.rating if mine else 50 }}%</b></label><input id="rating" type="range" name="rating" min="0" max="100" value="{{ mine.rating if mine else 50 }}" style="width:100%;accent-color:var(--accent)" oninput="document.getElementById('rating-value').textContent=this.value+'%'" required><textarea name="summary" rows="3" maxlength="1000" placeholder="Сэтгэгдлээ бичнэ үү…" required>{{ mine.summary if mine else '' }}</textarea><button class="btn btn-primary" style="margin-top:12px">{{ 'Шинэчлэх' if mine else 'Үнэлэх' }}</button></form>{% else %}<p class="muted"><a style="color:var(--accent)" href="{{ url_for('login',next=request.path) }}">Нэвтэрч</a> үнэлгээ өгнө үү.</p>{% endif %}<div class="card" style="margin-top:20px">{% for r in reviews %}<article class="review"><b>{{ r.who }}</b> <span class="badge">{{ r.rating }}%</span><small class="muted"> {{ r.updated[:10] }}</small><p>{{ r.summary }}</p></article>{% else %}<div class="empty">Одоогоор сэтгэгдэл алга.</div>{% endfor %}</div></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{{ m.title }}{% endblock %}
+{% block c %}
+<section class="detail-backdrop">
+    <img class="detail-backdrop-image" src="{{ img_url(m.backdrop or m.image) }}" data-fallback="{{ img_url(None) }}" alt="" aria-hidden="true">
+    <div class="detail-shell">
+        <p class="eyebrow">MOVIEDB · КИНОНЫ ДЭЛГЭРЭНГҮЙ</p>
+        <h1>{{ m.title }}</h1>
+        <div class="detail-meta">
+            <span>{{ m.released or 'Он тодорхойгүй' }}</span>
+            {% if director %}<span>Найруулагч: <a href="{{ url_for('person', n=director) }}">{{ director }}</a></span>{% endif %}
+        </div>
+        {% if m.tagline %}<p class="detail-description">{{ m.tagline }}</p>{% endif %}
+    </div>
+</section>
+
+<div class="detail-content-grid">
+    <aside class="detail-left">
+        <img class="detail-poster" src="{{ img_url(m.image) }}" data-fallback="{{ img_url(None) }}" alt="{{ m.title }} киноны постер" fetchpriority="high">
+        {% if user and user.role == 'admin' %}
+        <div class="collection-actions">
+            <a class="button button-quiet" href="{{ url_for('movie_form', t=m.title) }}">Кино засах</a>
+            <a class="button button-quiet" href="{{ url_for('crew', movie=m.title) }}">Баг удирдах</a>
+            <form method="post" action="{{ url_for('movie_delete', t=m.title) }}" onsubmit="return confirm('Энэ киног устгах уу?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button button-danger" type="submit">Кино устгах</button>
+            </form>
+        </div>
+        {% endif %}
+    </aside>
+
+    <article class="detail-main">
+        <nav class="detail-tabs" aria-label="Киноны хэсгүүд">
+            <a href="#cast">ЖҮЖИГЧИД</a>
+            <a href="#crew">БҮТЭЭЛЧИД</a>
+            <a href="#details">ДЭЛГЭРЭНГҮЙ</a>
+        </nav>
+        <section class="detail-section" id="details">
+            <h2>Киноны тухай</h2>
+            {% if m.tagline %}<p class="detail-description">{{ m.tagline }}</p>{% else %}<p class="muted">Тайлбар одоогоор нэмэгдээгүй байна.</p>{% endif %}
+            <p class="detail-meta"><span>Нээлт хийсэн он: {{ m.released or 'Тодорхойгүй' }}</span></p>
+        </section>
+        <section class="detail-section" id="cast">
+            <h2>Жүжигчид</h2>
+            <div class="crew-grid">
+                {% for member in crew['ACTED_IN'] %}
+                <a class="crew-card crew-person" href="{{ url_for('person', n=member.name) }}">
+                    <img src="{{ img_url(member.image) }}" data-fallback="{{ img_url(None) }}" alt="" loading="lazy">
+                    <span><strong>{{ member.name }}</strong><small>{{ member.roles|join(', ') if member.roles else 'Жүжигчин' }}</small></span>
+                </a>
+                {% else %}
+                <p class="empty-state">Жүжигчдийн мэдээлэл алга.</p>
+                {% endfor %}
+            </div>
+        </section>
+        <section class="detail-section" id="crew">
+            <h2>Бүтээлч баг</h2>
+            <div class="crew-grid">
+                {% for role in ('DIRECTED', 'WROTE', 'PRODUCED') %}
+                    {% for member in crew[role] %}
+                    <a class="crew-card crew-person" href="{{ url_for('person', n=member.name) }}">
+                        <img src="{{ img_url(member.image) }}" data-fallback="{{ img_url(None) }}" alt="" loading="lazy">
+                        <span><strong>{{ member.name }}</strong><small>{{ ROLE_MN[role] }}</small></span>
+                    </a>
+                    {% endfor %}
+                {% endfor %}
+            </div>
+        </section>
+    </article>
+
+    <aside class="detail-aside">
+        <h2>Гишүүдийн үнэлгээ</h2>
+        <div class="rating-overview">
+            {% if stat.avg is not none %}
+            <span class="rating-score">{{ '%.0f'|format(stat.avg) }}%</span>
+            {% else %}
+            <span class="rating-score">—</span>
+            {% endif %}
+            <small>{% if stat.n %}{{ stat.n }} үнэлгээ{% else %}Үнэлгээ хараахан алга{% endif %}</small>
+        </div>
+        {% if stat.n %}
+        <div class="rating-bars" aria-label="Үнэлгээний тархалт">
+            {% for bar in rating_bars %}
+            <div class="rating-row">
+                <span>{{ bar.label }}%</span>
+                <span class="rating-track"><span class="rating-fill" style="display:block;width:{{ bar.width }}%"></span></span>
+                <span>{{ bar.count }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if user %}
+        <div class="collection-actions">
+            <form method="post" action="{{ url_for('movie_collection') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="title" value="{{ m.title }}">
+                <input type="hidden" name="action" value="watchlist">
+                <button class="button{% if 'WATCHLIST' in collection %} button-green{% else %} button-quiet{% endif %}" type="submit">
+                    {% if 'WATCHLIST' in collection %}✓ Үзэх жагсаалтад{% else %}+ Үзэх жагсаалтад нэмэх{% endif %}
+                </button>
+            </form>
+            <form method="post" action="{{ url_for('movie_collection') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="title" value="{{ m.title }}">
+                <input type="hidden" name="action" value="like">
+                <button class="button{% if 'LIKED' in collection %} button-green{% else %} button-quiet{% endif %}" type="submit">
+                    {% if 'LIKED' in collection %}♥ Таалагдсан{% else %}♡ Таалагдсанд нэмэх{% endif %}
+                </button>
+            </form>
+        </div>
+        <form method="post" action="{{ url_for('movie_review') }}" class="rating-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="title" value="{{ m.title }}">
+            <label for="rating">Таны үнэлгээ: <strong id="rating-value">{{ mine.rating if mine else 50 }}%</strong></label>
+            <input id="rating" type="range" name="rating" min="0" max="100" value="{{ mine.rating if mine else 50 }}" aria-label="0-100 хувийн үнэлгээ">
+            <label class="sr-only" for="review-summary">Сэтгэгдэл</label>
+            <textarea id="review-summary" name="summary" rows="4" maxlength="1000" placeholder="Киноны талаар сэтгэгдлээ бичээрэй…" required>{{ mine.summary if mine else '' }}</textarea>
+            <button class="button button-green" type="submit">{{ 'Сэтгэгдэл шинэчлэх' if mine else 'Үнэлгээ, сэтгэгдэл нэмэх' }}</button>
+        </form>
+        {% if mine %}
+        <form method="post" action="{{ url_for('movie_review') }}" class="form-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="_method" value="DELETE">
+            <input type="hidden" name="title" value="{{ m.title }}">
+            <button class="button button-quiet" type="submit">Өөрийн сэтгэгдлийг устгах</button>
+        </form>
+        {% endif %}
+        {% else %}
+        <p class="muted">Үнэлгээ өгөх, жагсаалт үүсгэхийн тулд <a class="text-link" href="{{ url_for('login', next=request.path) }}">нэвтэрнэ үү</a>.</p>
+        {% endif %}
+    </aside>
+</div>
+
+<section class="page-shell detail-section" id="reviews">
+    <h2>Сэтгэгдлүүд</h2>
+    <div class="review-list">
+        {% for review in reviews %}
+        <article class="review">
+            <div class="review-meta">
+                <strong>{{ review.who }}</strong>
+                <span class="poster-rating">{{ review.rating }}%</span>
+                <small class="muted">{{ review.updated[:10] }}</small>
+                {% if user and (user.username == review.who or user.role == 'admin') %}
+                <form method="post" action="{{ url_for('movie_review') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="_method" value="DELETE">
+                    <input type="hidden" name="title" value="{{ m.title }}">
+                    {% if user.role == 'admin' and user.username != review.who %}<input type="hidden" name="author" value="{{ review.who }}">{% endif %}
+                    <button class="text-link" type="submit">Устгах</button>
+                </form>
+                {% endif %}
+            </div>
+            <p>{{ review.summary }}</p>
+        </article>
+        {% else %}
+        <p class="empty-state">Одоогоор сэтгэгдэл алга.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

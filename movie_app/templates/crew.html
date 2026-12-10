@@ -1,1 +1,39 @@
-{% extends 'base.html' %}{% block title %}Баг бүртгэх · {% endblock %}{% block c %}<section class="hero"><span class="badge">ADMIN TOOLS</span><h1>Киноны баг</h1><p class="muted">Өмнөх хүнийг хайж холбоно, эсвэл шинэ хүнийг шууд үүсгэнэ.</p></section><form method="post" class="card form-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Кино</label><input class="input" name="movie" id="movie" list="ml" value="{{ request.args.get('movie','') }}" required><datalist id="ml"></datalist><label style="display:block;margin-top:14px">Үүрэг</label><select class="select" name="role" id="role"><option value="ACTED_IN">Жүжигчин</option><option value="DIRECTED">Найруулагч</option><option value="WROTE">Зохиолч</option><option value="PRODUCED">Продюсер</option></select><label style="display:block;margin-top:14px">Хүн</label><input class="input" name="person" id="person" list="pl" required><datalist id="pl"></datalist><label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" name="create_person" value="1"> Шинэ хүн үүсгэх</label><div id="born-wrap" style="display:none;margin-top:10px"><input class="input" type="number" name="born" placeholder="Төрсөн он"></div><div id="roles-wrap" style="margin-top:14px"><label>Дүрийн нэр (таслалаар тусгаарлана)</label><input class="input" name="roles" placeholder="Жишээ: Neo, Thomas Anderson"></div><button class="btn btn-primary" style="margin-top:18px">Холбох</button></form><script>function ac(id,url){const el=document.getElementById(id),dl=document.getElementById(el.getAttribute('list'));el.addEventListener('input',async()=>{dl.innerHTML=(await fetch(url+encodeURIComponent(el.value)).then(r=>r.json())).map(x=>'<option value="'+x+'">').join('')})}ac('movie','/api/movies?q=');ac('person','/api/people?q=');const role=document.getElementById('role'),newp=document.querySelector('[name=create_person]');function toggle(){document.getElementById('roles-wrap').style.display=role.value==='ACTED_IN'?'block':'none';document.getElementById('born-wrap').style.display=newp.checked?'block':'none'}role.onchange=toggle;newp.onchange=toggle;</script>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Киноны баг{% endblock %}
+{% block c %}
+<div class="form-page">
+    <form method="post" class="form-panel">
+        <p class="eyebrow">ADMIN · КИНОНЫ БАГ</p>
+        <h1>Багийн гишүүн холбох</h1>
+        <p class="muted">Бүртгэлтэй хүн сонгох эсвэл шинэ хүнийг үүсгэн кинотой холбоно.</p>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field">
+            <label for="movie">Кино</label>
+            <input class="input" name="movie" id="movie" list="ml" value="{{ request.args.get('movie','') }}" required>
+            <datalist id="ml"></datalist>
+        </div>
+        <div class="form-field">
+            <label for="role">Үүрэг</label>
+            <select class="select" name="role" id="role">
+                <option value="ACTED_IN">Жүжигчин</option>
+                <option value="DIRECTED">Найруулагч</option>
+                <option value="WROTE">Зохиолч</option>
+                <option value="PRODUCED">Продюсер</option>
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="person">Хүн</label>
+            <input class="input" name="person" id="person" list="pl" required>
+            <datalist id="pl"></datalist>
+        </div>
+        <label class="form-field form-checkbox"><span><input type="checkbox" name="create_person" value="1"> Шинэ хүн үүсгэх</span></label>
+        <div class="form-field" id="born-wrap" hidden>
+            <label for="born">Төрсөн он</label><input class="input" id="born" type="number" name="born" placeholder="Төрсөн он">
+        </div>
+        <div class="form-field" id="roles-wrap">
+            <label for="roles">Дүрийн нэр</label><input class="input" id="roles" name="roles" placeholder="Таслалаар тусгаарлана">
+        </div>
+        <button class="button button-green" type="submit">Кинотой холбох</button>
+    </form>
+</div>
+{% endblock %}

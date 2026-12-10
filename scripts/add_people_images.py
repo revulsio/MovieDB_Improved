@@ -1,9 +1,9 @@
 
 import json
+import os
 import re
 import time
 
-from getpass import getpass
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -11,7 +11,9 @@ from urllib.error import HTTPError
 from movie_app.app import run
 
 
-TOKEN = getpass("TMDB Access Token: ").strip()
+TOKEN = os.getenv("TMDB_ACCESS_TOKEN", "").strip()
+if not TOKEN:
+    raise SystemExit("TMDB_ACCESS_TOKEN must be set in the project .env file.")
 
 if TOKEN.lower().startswith("bearer "):
     TOKEN = TOKEN[7:].strip()
@@ -118,7 +120,7 @@ def main():
     people = run("""
         MATCH (p:Person)
         WHERE p.name IS NOT NULL
-          AND (p.image IS NULL OR trim(p.image) = '' OR NOT (p.image STARTS WITH 'https://'))
+          AND (p.image IS NULL OR trim(p.image) = '')
         RETURN elementId(p) AS id,
                p.name AS name,
                p.born AS born
@@ -155,7 +157,7 @@ def main():
             saved = run("""
                 MATCH (p:Person)
                 WHERE elementId(p) = $id
-                  AND (p.image IS NULL OR trim(p.image) = '' OR NOT (p.image STARTS WITH 'https://'))
+                  AND (p.image IS NULL OR trim(p.image) = '')
                 SET p.image = $image,
                     p.tmdb_id = $tmdb_id
                 RETURN p.name AS name

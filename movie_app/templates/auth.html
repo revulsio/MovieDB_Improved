@@ -1,1 +1,31 @@
-{% extends 'base.html' %}{% block title %}{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }} · {% endblock %}{% block c %}<form method="post" class="card form-card" style="margin:60px auto"><h1>{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }}</h1><p class="muted">MovieDB-д тавтай морил.</p><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Хэрэглэгчийн нэр</label><input class="input" name="username" maxlength="30" required autofocus><label style="display:block;margin-top:14px">Нууц үг</label><input class="input" type="password" name="password" {% if mode!='login' %}minlength="6"{% endif %} required><button class="btn btn-primary" style="margin-top:18px;width:100%">{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }}</button><p class="muted" style="margin-top:20px">{% if mode=='login' %}<a style="color:var(--accent)" href="{{ url_for('register') }}">Шинэ хэрэглэгч үүсгэх</a>{% else %}<a style="color:var(--accent)" href="{{ url_for('login') }}">Нэвтрэх хуудас руу буцах</a>{% endif %}</p></form>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{{ 'Нэвтрэх' if mode == 'login' else 'Бүртгүүлэх' }}{% endblock %}
+{% block c %}
+<section class="auth-shell">
+    <form method="post" class="auth-card" autocomplete="on">
+        <p class="eyebrow">MOVIEDB ГИШҮҮН</p>
+        <h1>{{ 'Тавтай морил' if mode == 'login' else 'Бүртгэл үүсгэх' }}</h1>
+        <p>{{ 'Киноны үнэлгээ, сэтгэгдлээ үргэлжлүүлээрэй.' if mode == 'login' else 'Киноны тухай бодлоо хуваалцаарай.' }}</p>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field">
+            <label for="username">Хэрэглэгчийн нэр</label>
+            <input class="input" id="username" name="username" maxlength="30" autocomplete="username" required autofocus>
+        </div>
+        <div class="form-field">
+            <label for="password">Нууц үг</label>
+            <div class="password-control">
+                <input class="input" id="password" name="password" type="password" autocomplete="{{ 'current-password' if mode == 'login' else 'new-password' }}" {% if mode != 'login' %}minlength="6"{% endif %} required>
+                <button class="password-toggle" type="button" data-password-toggle aria-controls="password" aria-pressed="false">Харах</button>
+            </div>
+        </div>
+        <button class="button button-green" type="submit">{{ 'Нэвтрэх' if mode == 'login' else 'Бүртгүүлэх' }}</button>
+        <p class="auth-switch">
+            {% if mode == 'login' %}
+            Шинэ хэрэглэгч үү? <a href="{{ url_for('register') }}">Бүртгүүлэх</a>
+            {% else %}
+            Бүртгэлтэй юу? <a href="{{ url_for('login') }}">Нэвтрэх</a>
+            {% endif %}
+        </p>
+    </form>
+</section>
+{% endblock %}

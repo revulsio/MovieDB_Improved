@@ -1,1 +1,10 @@
-{% extends 'base.html' %}{% block title %}{{ code }} · {% endblock %}{% block c %}<section class="card empty"><div style="font-size:5rem;font-weight:700;color:var(--accent)">{{ code }}</div><h2>Алдаа гарлаа</h2><p>{{ msg }}</p><a class="btn btn-primary" href="{{ url_for('movies') }}">Кинонууд руу буцах</a></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Алдаа {{ code }}{% endblock %}
+{% block c %}
+<section class="error-panel">
+    <div class="error-code">{{ code }}</div>
+    <h1>Хүсэлтийг гүйцэтгэж чадсангүй</h1>
+    <p class="muted">{{ msg }}</p>
+    <a class="button button-green" href="{{ url_for('index') }}">Нүүр хуудас руу буцах</a>
+</section>
+{% endblock %}

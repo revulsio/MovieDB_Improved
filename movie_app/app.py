@@ -258,7 +258,66 @@ def logout():
 # ================= Кино =================
 @app.route('/')
 def index():
-    return redirect(url_for('movies'))
+    featured = run("""MATCH (m:Movie)
+        OPTIONAL MATCH (:User)-[r:REVIEWED]->(m)
+        WITH m, avg(r.rating) AS avg, count(r) AS votes,
+             max(coalesce(r.updated, r.created)) AS activity
+        WHERE coalesce(m.backdrop, m.image) IS NOT NULL
+        ORDER BY activity DESC, votes DESC, m.released DESC
+        RETURN m{.*} AS m, avg, votes LIMIT 5""")
+    trending_rows = run("""MATCH (m:Movie)<-[r:REVIEWED]-(:User)
+        WITH m, avg(r.rating) AS avg, count(r) AS votes,
+             max(coalesce(r.updated, r.created)) AS activity
+        RETURN m{.*} AS m, avg, votes, activity
+        ORDER BY activity DESC LIMIT 8""")
+    weekly_rows = run("""MATCH (m:Movie)<-[r:REVIEWED]-(:User)
+        WHERE r.rating IS NOT NULL
+          AND datetime(coalesce(r.updated, r.created)) >= datetime() - duration({days: 7})
+        WITH m, avg(r.rating) AS avg, count(r) AS votes
+        RETURN m{.*} AS m, avg, votes
+        ORDER BY votes DESC, avg DESC LIMIT 8""")
+    popular_rows = run("""MATCH (m:Movie)<-[r:REVIEWED]-(:User)
+        WITH m, avg(r.rating) AS avg, count(r) AS votes
+        RETURN m{.*} AS m, avg, votes
+        ORDER BY votes DESC, avg DESC LIMIT 8""")
+    rated_rows = run("""MATCH (m:Movie)<-[r:REVIEWED]-(:User)
+        WITH m, avg(r.rating) AS avg, count(r) AS votes
+        RETURN m{.*} AS m, avg, votes
+        ORDER BY avg DESC, votes DESC LIMIT 8""")
+    recent_rows = run("""MATCH (m:Movie)
+        RETURN m{.*} AS m
+        ORDER BY coalesce(m.created_at, '') DESC, m.released DESC LIMIT 8""")
+    actor_rows = run("""MATCH (p:Person)-[:ACTED_IN]->(:Movie)
+        RETURN p{.*} AS p, count(*) AS credits
+        ORDER BY credits DESC, p.name LIMIT 6""")
+    review_rows = run("""MATCH (u:User)-[r:REVIEWED]->(m:Movie)
+        RETURN coalesce(u.username, u.name) AS author, r.rating AS rating,
+               r.summary AS summary, coalesce(toString(r.updated), '') AS updated,
+               m.title AS title, m.image AS image
+        ORDER BY updated DESC LIMIT 5""")
+
+    def card(row):
+        movie = row['m']
+        average = row.get('avg')
+        votes = row.get('votes', 0)
+        return dict(name=movie['title'], sub=str(movie.get('released') or 'Он тодорхойгүй'),
+                    img=movie.get('image'), backdrop=movie.get('backdrop'),
+                    url=url_for('movie', t=movie['title']),
+                    rating=round(average) if average is not None else None, votes=votes)
+
+    return render_template(
+        'home.html',
+        featured=[card(row) for row in featured],
+        trending=[card(row) for row in trending_rows],
+        popular_this_week=[card(row) for row in weekly_rows],
+        popular=[card(row) for row in popular_rows],
+        top_rated=[card(row) for row in rated_rows],
+        recently_added=[card({'m': row['m']}) for row in recent_rows],
+        actors=[dict(name=row['p']['name'], img=row['p'].get('image'),
+                     url=url_for('person', n=row['p']['name']), credits=row['credits'])
+                for row in actor_rows],
+        latest_reviews=review_rows,
+    )
 
 
 MOVIE_FILTER = """WHERE (toLower(coalesce(m.title,'')) CONTAINS toLower($t)
@@ -273,7 +332,9 @@ def movies():
     if kw['y1'] is not None and kw['y2'] is not None and kw['y1'] > kw['y2']:
         flash('Эхлэх он дуусах оноос их байж болохгүй.', 'warning')
         return redirect(url_for('movies', q=kw['t']))
-    sort = {'title': 'm.title ASC', 'newest': 'm.released DESC, m.title ASC', 'oldest': 'm.released ASC, m.title ASC', 'rating': 'avg DESC, m.title ASC'}.get(request.args.get('sort'), 'm.title ASC')
+    sort = {'title': 'm.title ASC', 'newest': 'm.released DESC, m.title ASC',
+            'oldest': 'm.released ASC, m.title ASC', 'rating': 'avg DESC, m.title ASC',
+            'popular': 'n DESC, avg DESC, m.title ASC'}.get(request.args.get('sort'), 'm.title ASC')
     total = run("MATCH (m:Movie) %s RETURN count(m) AS n" % MOVIE_FILTER, **kw)[0]['n']
     page, skip, pager = paginate(total, PER_PAGE_MOVIES)
     rows = run("""MATCH (m:Movie) %s
@@ -281,9 +342,9 @@ def movies():
         WITH m, avg(r.rating) AS avg, count(r) AS n
         RETURN m{.*} AS m, avg, n ORDER BY %s SKIP $skip LIMIT $lim""" % (MOVIE_FILTER, sort),
                skip=skip, lim=PER_PAGE_MOVIES, **kw)
-    items = [dict(name=r['m']['title'], sub=f"огноо: {r['m'].get('released', '-')}", img=r['m'].get('image'),
-                  badge=f"{r['avg']:.0f}% ({r['n']})" if r['avg'] is not None else None,
-                  url=url_for('movie', t=r['m']['title'])) for r in rows]
+    items = [dict(name=r['m']['title'], sub=f"огноо: {r['m'].get('released', '-')}",
+                  img=r['m'].get('image'), rating=round(r['avg']) if r['avg'] is not None else None,
+                  votes=r['n'], url=url_for('movie', t=r['m']['title'])) for r in rows]
     return render_template('list.html', title='Кинонууд', items=items, total=total, pager=pager,
                            lq='Киноны нэрээр хайх', ly='Кино нээлт хийсэн он', ph='Киноны нэр',
                            found='кино олдлоо', add=url_for('movie_form'), movie_list=True)
@@ -305,9 +366,30 @@ def movie(t):
                r.rating AS rating, r.summary AS summary, coalesce(toString(r.updated), '') AS updated
         ORDER BY isuser DESC, updated DESC""", t=t)
     stat = run("MATCH (:User)-[r:REVIEWED]->(:Movie {title:$t}) RETURN avg(r.rating) AS avg, count(r) AS n", t=t)[0]
+    distribution = run("""MATCH (:User)-[r:REVIEWED]->(:Movie {title:$t})
+        WITH CASE WHEN r.rating = 100 THEN 90 ELSE toInteger(r.rating / 10) * 10 END AS bucket,
+             count(*) AS n
+        RETURN bucket, n ORDER BY bucket""", t=t)
+    buckets = {bucket: 0 for bucket in range(0, 100, 10)}
+    for row in distribution:
+        buckets[row['bucket']] = row['n']
+    max_bucket = max(buckets.values(), default=0)
+    rating_bars = [dict(label=f'{bucket}–{bucket + 9 if bucket < 90 else 100}',
+                        count=count, width=round(count * 100 / max_bucket) if max_bucket else 0)
+                   for bucket, count in buckets.items()]
     u = session.get('user')
     mine = next((r for r in reviews if u and r['isuser'] and r['who'] == u['username']), None)
-    return render_template('movie.html', m=rows[0]['m'], crew=crew, reviews=reviews, stat=stat, mine=mine)
+    collection = set()
+    if u:
+        flags = run("""MATCH (u:User {username:$u}), (m:Movie {title:$t})
+            OPTIONAL MATCH (u)-[r:WATCHLIST|LIKED]->(m)
+            RETURN collect(type(r)) AS kinds""", u=u['username'], t=t)
+        if flags:
+            collection = set(flags[0]['kinds'])
+    director = crew['DIRECTED'][0]['name'] if crew['DIRECTED'] else None
+    return render_template('movie.html', m=rows[0]['m'], crew=crew, reviews=reviews,
+                           stat=stat, mine=mine, rating_bars=rating_bars,
+                           director=director, collection=collection)
 
 
 @app.route('/admin/movie/new', methods=['GET', 'POST'])
@@ -354,6 +436,40 @@ def movie_delete(t):
     run("MATCH (m:Movie {title:$t}) DETACH DELETE m", t=t)
     flash('Кино устгагдлаа', 'success')
     return redirect(url_for('movies'))
+
+
+@app.route('/movies/collection', methods=['POST'])
+@need()
+def movie_collection():
+    title = field('title')
+    action = field('action')
+    relationships = {'watchlist': 'WATCHLIST', 'like': 'LIKED'}
+    if not title or action not in relationships:
+        abort(400)
+    relationship = relationships[action]
+    username = session['user']['username']
+    current = run("""MATCH (u:User {username:$u}), (m:Movie {title:$t})
+        OPTIONAL MATCH (u)-[r]->(m) WHERE type(r) = $relationship
+        RETURN m.title AS title, count(r) AS n""",
+        u=username, t=title, relationship=relationship)
+    if not current:
+        abort(404)
+    active = current[0]['n'] > 0
+    if active:
+        run("""MATCH (u:User {username:$u})-[r]->(m:Movie {title:$t})
+            WHERE type(r) = $relationship DELETE r""",
+            u=username, t=title, relationship=relationship)
+        message = 'Жагсаалтаас хаслаа' if action == 'watchlist' else 'Таалагдсан тэмдэглэгээг арилгалаа'
+        active = False
+    else:
+        run(f"""MATCH (u:User {{username:$u}}), (m:Movie {{title:$t}})
+            MERGE (u)-[:{relationship}]->(m)""", u=username, t=title)
+        message = 'Үзэх жагсаалтад нэмлээ' if action == 'watchlist' else 'Таалагдсанд тэмдэглэлээ'
+        active = True
+    if wants_json():
+        return jsonify(ok=True, active=active, action=action, message=message)
+    flash(message, 'success')
+    return redirect(url_for('movie', t=title))
 
 
 # ================= Үнэлгээ / Сэтгэгдэл =================
@@ -583,10 +699,17 @@ def api_search():
            OR toString(coalesce(m.released,'')) CONTAINS $q
            OR EXISTS { MATCH (p:Person)-[]->(m) WHERE toLower(p.name) CONTAINS toLower($q) }
         RETURN m.title AS title, m.released AS released, m.image AS image, avg
-        ORDER BY coalesce(avg, 0) DESC, title LIMIT 8""", q=q)
-    return jsonify([dict(title=r['title'], released=r['released'], image=r['image'],
-                         rating=round(r['avg'], 1) if r['avg'] is not None else None,
-                         url=url_for('movie', t=r['title'])) for r in rows])
+        ORDER BY coalesce(avg, 0) DESC, title LIMIT 6""", q=q)
+    people_rows = run("""MATCH (p:Person)
+        WHERE toLower(coalesce(p.name, '')) CONTAINS toLower($q)
+        RETURN p.name AS name, p.image AS image, p.born AS born
+        ORDER BY p.name LIMIT 6""", q=q)
+    results = [dict(title=r['title'], released=r['released'], image=img_url(r['image']),
+                    kind='Кино', rating=round(r['avg'], 1) if r['avg'] is not None else None,
+                    url=url_for('movie', t=r['title'])) for r in rows]
+    results.extend(dict(title=r['name'], released=r['born'], image=img_url(r['image']), kind='Хүн',
+                        rating=None, url=url_for('person', n=r['name'])) for r in people_rows)
+    return jsonify(results[:10])
 
 
 @app.route('/admin/dashboard')
