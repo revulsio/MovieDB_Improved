@@ -1,40 +1,4 @@
 {% extends 'base.html' %}{% block title %}{{ title }} · {% endblock %}{% block c %}
-<div class="catalog-hero p-4 mb-4 d-flex justify-content-between align-items-center gap-3">
-  <div><small class="text-white-50">MOVIEDB / КАТАЛОГ</small><h1 class="h2 fw-bold m-0">{{ title }}</h1><p class="mb-0 mt-2 text-white-50">Хайх, шүүх, дэлгэрэнгүй мэдээлэл үзэх</p></div>
-  {% if user and user.role=='admin' %}<a class="btn btn-primary" href="{{ add }}">Нэмэх</a>{% endif %}
-</div>
-<div class="row">
-  <div class="col-md-3">
-    <form class="card card-body mb-3 filter-panel">
-      <label class="fw-bold text-primary mb-1">{{ lq }}</label>
-      <input name="q" class="form-control mb-3" placeholder="{{ ph }}" value="{{ request.args.get('q','') }}">
-      <label class="fw-bold text-primary mb-1">{{ ly }}</label>
-      <div class="row g-2 mb-3">
-        <div class="col"><small>Эхлэх он</small><input type="number" name="y1" class="form-control" value="{{ request.args.get('y1','') }}"></div>
-        <div class="col"><small>Дуусах он</small><input type="number" name="y2" class="form-control" value="{{ request.args.get('y2','') }}"></div>
-      </div>
-      {% if movie_list %}<label for="sort" class="fw-bold mb-1">Эрэмбэлэх</label><select name="sort" id="sort" class="form-select mb-3">{% for key,name in [('title','Нэрээр'),('newest','Шинэ кино эхэнд'),('oldest','Хуучин кино эхэнд'),('rating','Үнэлгээгээр')] %}<option value="{{ key }}" {% if request.args.get('sort','title')==key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}
-      <button class="btn btn-primary">Хайх</button><a class="btn btn-outline-secondary mt-2" href="{{ request.path }}">Цэвэрлэх</a>
-    </form>
-  </div>
-  <div class="col-md-9">
-    <p class="text-muted border-bottom pb-2"><b>{{ total }}</b> {{ found }}</p>
-    <div class="row row-cols-1 row-cols-md-3 g-3">
-      {% for i in items %}
-      <div class="col"><div class="card movie-card h-100 p-3">
-        <img class="poster mb-2" src="{{ img_url(i.img) }}" alt="{{ i.name }}" loading="lazy">
-        <div class="fw-bold fs-5">{{ i.name }}</div><div class="text-muted small">{{ i.sub }}</div>
-        {% if i.badge %}<div class="text-warning mb-2">{{ i.badge }}</div>{% else %}<div class="mb-2"></div>{% endif %}
-        <a class="btn btn-primary mt-auto" href="{{ i.url }}">Дэлгэрэнгүй</a>
-      </div></div>
-      {% else %}<p>Илэрц олдсонгүй.</p>{% endfor %}
-    </div>
-    {% if pager %}
-    <nav class="mt-4" aria-label="Хуудаслалт"><ul class="pagination justify-content-center">
-      <li class="page-item {% if not pager.prev %}disabled{% endif %}"><a class="page-link" href="{{ pager.prev or '#' }}">‹</a></li>
-      {% for p,u in pager.nums %}<li class="page-item {% if p==pager.page %}active{% endif %}"><a class="page-link" href="{{ u }}">{{ p }}</a></li>{% endfor %}
-      <li class="page-item {% if not pager.next %}disabled{% endif %}"><a class="page-link" href="{{ pager.next or '#' }}">›</a></li>
-    </ul></nav>
-    {% endif %}
-  </div>
-</div>{% endblock %}
+<section class="hero"><span class="badge">MOVIEDB / CATALOG</span><h1>{{ title }}</h1><p class="muted">Дуртай кино, жүжигчид, бүтээгчдээ нэг дороос нээгээрэй.</p></section>
+<form class="filters"><input class="input" name="q" value="{{ request.args.get('q','') }}" placeholder="Нэр, он, хүнээр хайх…"><input class="input" type="number" name="y1" value="{{ request.args.get('y1','') }}" placeholder="Эхлэх он"><input class="input" type="number" name="y2" value="{{ request.args.get('y2','') }}" placeholder="Дуусах он">{% if movie_list %}<select class="select" name="sort"><option value="title">Нэрээр</option><option value="newest">Шинэ эхэнд</option><option value="rating">Үнэлгээгээр</option></select>{% endif %}<button class="btn btn-primary">Хайх</button>{% if user and user.role=='admin' and add %}<a class="btn btn-ghost" href="{{ add }}">＋ Нэмэх</a>{% endif %}</form>
+<p class="muted"><b>{{ total }}</b> {{ found }}</p><div class="grid">{% for i in items %}<a class="card movie-card" href="{{ i.url }}"><img class="poster" src="{{ img_url(i.img) }}" alt="{{ i.name }}" loading="lazy"><div class="meta"><h3 style="font-size:1rem;margin:0 0 5px">{{ i.name }}</h3><div class="muted" style="font-size:.85rem">{{ i.sub }}</div>{% if i.badge %}<span class="badge" style="margin-top:9px">{{ i.badge }}</span>{% endif %}</div></a>{% else %}<div class="empty card" style="grid-column:1/-1"><h3>Илэрц олдсонгүй</h3><p>Өөр түлхүүр үг эсвэл шүүлтүүрээр дахин оролдоно уу.</p></div>{% endfor %}</div>{% if pager %}<nav style="display:flex;justify-content:center;gap:8px;margin-top:28px">{% if pager.prev %}<a class="btn btn-ghost" href="{{ pager.prev }}">‹ Өмнөх</a>{% endif %}{% for p,u in pager.nums %}<a class="btn {% if p==pager.page %}btn-primary{% else %}btn-ghost{% endif %}" href="{{ u }}">{{ p }}</a>{% endfor %}{% if pager.next %}<a class="btn btn-ghost" href="{{ pager.next }}">Дараах ›</a>{% endif %}</nav>{% endif %}{% endblock %}

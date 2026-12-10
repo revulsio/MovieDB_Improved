@@ -261,7 +261,9 @@ def index():
     return redirect(url_for('movies'))
 
 
-MOVIE_FILTER = """WHERE toLower(coalesce(m.title,'')) CONTAINS toLower($t)
+MOVIE_FILTER = """WHERE (toLower(coalesce(m.title,'')) CONTAINS toLower($t)
+          OR toString(coalesce(m.released,'')) CONTAINS toLower($t)
+          OR EXISTS { MATCH (p:Person)-[]->(m) WHERE toLower(p.name) CONTAINS toLower($t) })
           AND ($y1 IS NULL OR m.released >= $y1) AND ($y2 IS NULL OR m.released <= $y2)"""
 
 
@@ -280,7 +282,7 @@ def movies():
         RETURN m{.*} AS m, avg, n ORDER BY %s SKIP $skip LIMIT $lim""" % (MOVIE_FILTER, sort),
                skip=skip, lim=PER_PAGE_MOVIES, **kw)
     items = [dict(name=r['m']['title'], sub=f"огноо: {r['m'].get('released', '-')}", img=r['m'].get('image'),
-                  badge=f"★ {r['avg']:.1f} ({r['n']})" if r['avg'] is not None else None,
+                  badge=f"{r['avg']:.0f}% ({r['n']})" if r['avg'] is not None else None,
                   url=url_for('movie', t=r['m']['title'])) for r in rows]
     return render_template('list.html', title='Кинонууд', items=items, total=total, pager=pager,
                            lq='Киноны нэрээр хайх', ly='Кино нээлт хийсэн он', ph='Киноны нэр',
@@ -291,7 +293,7 @@ def movies():
 def movie(t):
     rows = run("""MATCH (m:Movie {title:$t})
         OPTIONAL MATCH (p:Person)-[r]->(m) WHERE type(r) IN ['ACTED_IN','DIRECTED','WROTE','PRODUCED']
-        RETURN m{.*} AS m, collect({name:p.name, rel:type(r), roles:r.roles}) AS crew""", t=t)
+        RETURN m{.*} AS m, collect({name:p.name, image:p.image, rel:type(r), roles:r.roles}) AS crew""", t=t)
     if not rows:
         abort(404)
     crew = {k: [] for k in ROLE_PL}
@@ -336,7 +338,7 @@ def movie_form(t=None):
                    m.image=coalesce($img, m.image)""", t=t, **args)
         else:
             run("""CREATE (m:Movie {title:$title}) SET m.released=$rel, m.tagline=$tag,
-                   m.image=coalesce($img, m.image)""", **args)
+                   m.created_at=toString(datetime()), m.image=coalesce($img, m.image)""", **args)
         flash('Хадгаллаа', 'success')
         return redirect(url_for('movie', t=title))
     fields = [('title', 'Киноны нэр', 'text', old.get('title', '')),
@@ -370,7 +372,7 @@ def _review_done(title, msg, code=200, ok=True):
 @need()
 def movie_review():
     """
-    POST   /movies/review  {title, rating(1-5), summary}  -> (User)-[:REVIEWED {rating, summary}]->(Movie)
+    POST   /movies/review  {title, rating(0-100), summary}  -> (User)-[:REVIEWED {rating, summary}]->(Movie)
     DELETE /movies/review?title=..[&author=..]            -> өөрийн сэтгэгдлийг устгана;
                                                              ADMIN `author`-оор дурын хүнийхийг устгана.
     (HTML form нь DELETE илгээж чадахгүй тул POST + _method=DELETE-ийг мөн дэмжинэ.)
@@ -386,8 +388,8 @@ def movie_review():
     if method == 'POST':
         rating = num(field('rating'))
         summary = field('summary')
-        if rating is None or not 1 <= rating <= 5:
-            return _review_done(title, 'Үнэлгээ 1-5 хооронд байх ёстой', 400, ok=False)
+        if rating is None or not 0 <= rating <= 100:
+            return _review_done(title, 'Үнэлгээ 0–100 хооронд байна.', 400, ok=False)
         if not summary:
             return _review_done(title, 'Сэтгэгдлээ бичнэ үү', 400, ok=False)
         if len(summary) > SUMMARY_MAX:
@@ -471,7 +473,16 @@ def person_form(n=None):
         old = r[0]['p']
     if request.method == 'POST':
         f = request.form
-        name, img = f['name'].strip(), save_img(request.files.get('image'), 'people')
+        name = f.get('name', '').strip()
+        if not name or len(name) > 200:
+            abort(400)
+        if not n and run('MATCH (p:Person) WHERE toLower(p.name)=toLower($name) RETURN p LIMIT 1', name=name):
+            flash('Ижил нэртэй хүн бүртгэлтэй байна.', 'warning')
+            return redirect(url_for('person', n=name))
+        if n and name != n and run('MATCH (p:Person) WHERE toLower(p.name)=toLower($name) RETURN p LIMIT 1', name=name):
+            flash('Ижил нэртэй хүн бүртгэлтэй байна.', 'warning')
+            return redirect(url_for('person', n=n))
+        img = save_img(request.files.get('image'), 'people')
         args = dict(name=name, born=num(f.get('born')), img=img)
         if n:
             run("MATCH (p:Person {name:$n}) SET p.name=$name, p.born=$born, p.image=coalesce($img, p.image)", n=n, **args)
@@ -499,10 +510,20 @@ def person_delete(n):
 def crew():
     if request.method == 'POST':
         f = request.form
-        m, p, role = f['movie'].strip(), f['person'].strip(), f['role']
+        m, p, role = f.get('movie', '').strip(), f.get('person', '').strip(), f.get('role', '')
         if role not in ROLE_MN:
             abort(400)
         roles = [x.strip() for x in f.get('roles', '').split(',') if x.strip()] if role == 'ACTED_IN' else None
+        if not m or not p or not run('MATCH (m:Movie {title:$m}) RETURN m', m=m):
+            flash('Кино сонгогдоогүй эсвэл олдсонгүй.', 'danger')
+            return render_template('crew.html')
+        # Admin may create a new Person inline. MERGE plus the case-insensitive
+        # duplicate check above keeps the graph free from accidental duplicates.
+        if f.get('create_person') == '1':
+            if run('MATCH (p:Person) WHERE toLower(p.name)=toLower($p) RETURN p', p=p):
+                flash('Энэ хүн өмнө нь бүртгэлтэй байна. Жагсаалтаас сонгоно уу.', 'warning')
+                return redirect(url_for('crew', movie=m))
+            run('MERGE (p:Person {name:$p}) SET p.born=$born', p=p, born=num(f.get('born')))
         r = run("""MATCH (p:Person {name:$p}), (m:Movie {title:$m})
             MERGE (p)-[r:%s]->(m) SET r.roles=$roles RETURN count(r) AS n""" % role, p=p, m=m, roles=roles)
         if r and r[0]['n']:
@@ -510,6 +531,19 @@ def crew():
             return redirect(url_for('movie', t=m))
         flash('Кино эсвэл хүн олдсонгүй. Жагсаалтаас сонгоно уу.', 'danger')
     return render_template('crew.html')
+
+
+@app.route('/admin/crew/edit', methods=['POST'])
+@need('admin')
+def crew_edit():
+    f = request.form
+    rel = f.get('rel', '')
+    if rel not in ROLE_MN:
+        abort(400)
+    roles = [x.strip() for x in f.get('roles', '').split(',') if x.strip()] if rel == 'ACTED_IN' else None
+    run("""MATCH (p:Person {name:$person})-[r:%s]->(m:Movie {title:$movie})
+          SET r.roles=$roles""" % rel, person=f.get('person', '').strip(), movie=f.get('movie', '').strip(), roles=roles)
+    return redirect(url_for('movie', t=f.get('movie', '')))
 
 
 @app.route('/admin/crew/remove', methods=['POST'])
@@ -535,6 +569,39 @@ def api_people():
     r = run("MATCH (p:Person) WHERE toLower(p.name) CONTAINS toLower($q) RETURN p.name AS x ORDER BY x LIMIT 10",
             q=request.args.get('q', ''))
     return jsonify([i['x'] for i in r])
+
+
+@app.route('/api/search')
+def api_search():
+    q = request.args.get('q', '').strip()
+    if len(q) < 2:
+        return jsonify([])
+    rows = run("""MATCH (m:Movie)
+        OPTIONAL MATCH (:User)-[r:REVIEWED]->(m)
+        WITH m, avg(r.rating) AS avg
+        WHERE toLower(coalesce(m.title,'')) CONTAINS toLower($q)
+           OR toString(coalesce(m.released,'')) CONTAINS $q
+           OR EXISTS { MATCH (p:Person)-[]->(m) WHERE toLower(p.name) CONTAINS toLower($q) }
+        RETURN m.title AS title, m.released AS released, m.image AS image, avg
+        ORDER BY coalesce(avg, 0) DESC, title LIMIT 8""", q=q)
+    return jsonify([dict(title=r['title'], released=r['released'], image=r['image'],
+                         rating=round(r['avg'], 1) if r['avg'] is not None else None,
+                         url=url_for('movie', t=r['title'])) for r in rows])
+
+
+@app.route('/admin/dashboard')
+@need('admin')
+def dashboard():
+    counts = run("""CALL { MATCH (m:Movie) RETURN count(m) AS movies }
+        CALL { MATCH (p:Person) RETURN count(p) AS people }
+        CALL { MATCH (u:User) RETURN count(u) AS users }
+        CALL { MATCH ()-[r:REVIEWED]->() RETURN count(r) AS reviews }
+        RETURN movies, people, users, reviews""")[0]
+    top = run("""MATCH (m:Movie)<-[r:REVIEWED]-(:User)
+        WITH m, avg(r.rating) AS avg, count(r) AS votes
+        RETURN m{.*} AS m, avg, votes ORDER BY avg DESC LIMIT 5""")
+    latest = run("MATCH (m:Movie) RETURN m{.*} AS m ORDER BY coalesce(m.created_at,'') DESC, m.released DESC LIMIT 5")
+    return render_template('dashboard.html', counts=counts, top=top, latest=latest)
 
 
 @app.errorhandler(Neo4jError)
@@ -563,6 +630,9 @@ def init_db():
 
 def init():
     run('CREATE CONSTRAINT user_username IF NOT EXISTS FOR (u:User) REQUIRE u.username IS UNIQUE')
+    run('CREATE CONSTRAINT person_name IF NOT EXISTS FOR (p:Person) REQUIRE p.name IS UNIQUE')
+    # Existing 1–5 reviews are converted once to the new 0–100 scale.
+    run("MATCH ()-[r:REVIEWED]->() WHERE r.rating IS NOT NULL AND r.rating <= 5 SET r.rating = r.rating * 20")
     password = os.getenv('ADMIN_PASSWORD')
     if not password or len(password) < 12:
         raise RuntimeError('ADMIN_PASSWORD must contain at least 12 characters')

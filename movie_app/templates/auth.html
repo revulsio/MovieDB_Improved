@@ -1,17 +1,1 @@
-{% extends 'base.html' %}{% block title %}{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }} · {% endblock %}{% block c %}
-<div class="card card-body mx-auto" style="max-width:380px">
-  <h3>{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }}</h3>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input class="form-control mb-2" name="username" placeholder="Хэрэглэгчийн нэр" maxlength="30" required autofocus>
-    <input class="form-control mb-3" type="password" name="password" placeholder="Нууц үг" {% if mode!='login' %}minlength="6"{% endif %} required>
-    <button class="btn btn-primary w-100">{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }}</button>
-  </form>
-  <hr>
-  {% if mode=='login' %}
-    <a class="btn btn-outline-primary w-100 mb-2" href="{{ url_for('register') }}">Бүртгүүлэх</a>
-    <a class="btn btn-outline-secondary w-100" href="{{ url_for('movies') }}">Зочноор орох</a>
-  {% else %}
-    <a class="btn btn-outline-secondary w-100" href="{{ url_for('login') }}">Нэвтрэх хуудас руу буцах</a>
-  {% endif %}
-</div>{% endblock %}
+{% extends 'base.html' %}{% block title %}{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }} · {% endblock %}{% block c %}<form method="post" class="card form-card" style="margin:60px auto"><h1>{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }}</h1><p class="muted">MovieDB-д тавтай морил.</p><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Хэрэглэгчийн нэр</label><input class="input" name="username" maxlength="30" required autofocus><label style="display:block;margin-top:14px">Нууц үг</label><input class="input" type="password" name="password" {% if mode!='login' %}minlength="6"{% endif %} required><button class="btn btn-primary" style="margin-top:18px;width:100%">{{ 'Нэвтрэх' if mode=='login' else 'Бүртгүүлэх' }}</button><p class="muted" style="margin-top:20px">{% if mode=='login' %}<a style="color:var(--accent)" href="{{ url_for('register') }}">Шинэ хэрэглэгч үүсгэх</a>{% else %}<a style="color:var(--accent)" href="{{ url_for('login') }}">Нэвтрэх хуудас руу буцах</a>{% endif %}</p></form>{% endblock %}

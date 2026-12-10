@@ -48,5 +48,32 @@ class MovieAppTests(unittest.TestCase):
         self.admin()
         self.assertEqual(self.client.post('/admin/movie/new',data={'title':'Test'}).status_code,400)
 
+    @patch('movie_app.app.run')
+    def test_rating_is_percent(self, run):
+        self.admin()
+        run.return_value = [{'isnew': True}]
+        response = self.client.post('/movies/review', data={
+            'csrf_token': 'token', 'title': 'Test movie', 'rating': '87', 'summary': 'Great'
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(run.call_args.kwargs['rating'], 87)
+
+    @patch('movie_app.app.run')
+    def test_rating_rejects_old_five_star_range(self, run):
+        self.admin()
+        response = self.client.post('/movies/review', json={
+            'title': 'Test movie', 'rating': '101', 'summary': 'Too high'
+        })
+        self.assertEqual(response.status_code, 400)
+        run.assert_not_called()
+
+    @patch('movie_app.app.run')
+    def test_search_api_returns_cards(self, run):
+        run.return_value = [{'title': 'Dune', 'released': 2021, 'image': None, 'avg': 92.4}]
+        response = self.client.get('/api/search?q=dune')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json[0]['rating'], 92.4)
+        self.assertIn('/movie/Dune', response.json[0]['url'])
+
 if __name__=='__main__':
     unittest.main()
