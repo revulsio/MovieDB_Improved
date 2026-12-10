@@ -1,4 +1,18 @@
 {% extends 'base.html' %}{% block title %}{{ title }} · {% endblock %}{% block c %}
 <section class="hero"><span class="badge">MOVIEDB / CATALOG</span><h1>{{ title }}</h1><p class="muted">Дуртай кино, жүжигчид, бүтээгчдээ нэг дороос нээгээрэй.</p></section>
-<form class="filters"><input class="input" name="q" value="{{ request.args.get('q','') }}" placeholder="Нэр, он, хүнээр хайх…"><input class="input" type="number" name="y1" value="{{ request.args.get('y1','') }}" placeholder="Эхлэх он"><input class="input" type="number" name="y2" value="{{ request.args.get('y2','') }}" placeholder="Дуусах он">{% if movie_list %}<select class="select" name="sort"><option value="title">Нэрээр</option><option value="newest">Шинэ эхэнд</option><option value="rating">Үнэлгээгээр</option></select>{% endif %}<button class="btn btn-primary">Хайх</button>{% if user and user.role=='admin' and add %}<a class="btn btn-ghost" href="{{ add }}">＋ Нэмэх</a>{% endif %}</form>
+<form class="filters" method="get">
+    <input class="input" name="q" value="{{ request.args.get('q','') }}" placeholder="{{ ph|default('Нэр, он, хүнээр хайх…', true) }}" aria-label="{{ lq|default('Хайх', true) }}">
+    <input class="input" type="number" name="y1" value="{{ request.args.get('y1','') }}" placeholder="{{ ly|default('Эхлэх он', true) }}">
+    <input class="input" type="number" name="y2" value="{{ request.args.get('y2','') }}" placeholder="{{ 'Дуусах он' }}">
+    {% if movie_list %}
+    <select class="select" name="sort" aria-label="Эрэмбэлэх">
+        <option value="title" {% if request.args.get('sort','title') == 'title' %}selected{% endif %}>Нэрээр</option>
+        <option value="newest" {% if request.args.get('sort') == 'newest' %}selected{% endif %}>Шинэ эхэнд</option>
+        <option value="oldest" {% if request.args.get('sort') == 'oldest' %}selected{% endif %}>Хуучин эхэнд</option>
+        <option value="rating" {% if request.args.get('sort') == 'rating' %}selected{% endif %}>Үнэлгээгээр</option>
+    </select>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">Хайх</button>
+    {% if user and user.role=='admin' and add %}<a class="btn btn-ghost" href="{{ add }}">＋ Нэмэх</a>{% endif %}
+</form>
 <p class="muted"><b>{{ total }}</b> {{ found }}</p><div class="grid">{% for i in items %}<a class="card movie-card" href="{{ i.url }}"><img class="poster" src="{{ img_url(i.img) }}" alt="{{ i.name }}" loading="lazy"><div class="meta"><h3 style="font-size:1rem;margin:0 0 5px">{{ i.name }}</h3><div class="muted" style="font-size:.85rem">{{ i.sub }}</div>{% if i.badge %}<span class="badge" style="margin-top:9px">{{ i.badge }}</span>{% endif %}</div></a>{% else %}<div class="empty card" style="grid-column:1/-1"><h3>Илэрц олдсонгүй</h3><p>Өөр түлхүүр үг эсвэл шүүлтүүрээр дахин оролдоно уу.</p></div>{% endfor %}</div>{% if pager %}<nav style="display:flex;justify-content:center;gap:8px;margin-top:28px">{% if pager.prev %}<a class="btn btn-ghost" href="{{ pager.prev }}">‹ Өмнөх</a>{% endif %}{% for p,u in pager.nums %}<a class="btn {% if p==pager.page %}btn-primary{% else %}btn-ghost{% endif %}" href="{{ u }}">{{ p }}</a>{% endfor %}{% if pager.next %}<a class="btn btn-ghost" href="{{ pager.next }}">Дараах ›</a>{% endif %}</nav>{% endif %}{% endblock %}

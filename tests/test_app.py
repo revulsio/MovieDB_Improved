@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 from movie_app.app import app
+from scripts.remove_lab_test_movie import TITLE, main as remove_lab_test_movie
 
 class MovieAppTests(unittest.TestCase):
     def setUp(self):
@@ -21,8 +22,22 @@ class MovieAppTests(unittest.TestCase):
         response=self.client.get('/movies?q=Inception&y1=2000&y2=2020&sort=newest')
         self.assertEqual(response.status_code,200)
         self.assertIn('Inception', response.get_data(as_text=True))
+        self.assertIn('<option value="newest" selected>', response.get_data(as_text=True))
         self.assertEqual(run.call_args.kwargs['y1'],2000)
         self.assertIn('m.released DESC',run.call_args.args[0])
+
+    @patch('movie_app.app.run')
+    def test_role_categories_are_navigable_and_active(self, run):
+        run.side_effect=[[{'n':0}],[]]
+        movies=self.client.get('/movies').get_data(as_text=True)
+        self.assertIn('href="/people/actors">Жүжигчид</a>',movies)
+        self.assertIn('href="/people/directors">Найруулагч</a>',movies)
+        self.assertIn('href="/people/writers">Зохиолч</a>',movies)
+        self.assertIn('href="/people/producers">Продюсер</a>',movies)
+
+        run.side_effect=[[{'n':0}],[]]
+        writers=self.client.get('/people/writers').get_data(as_text=True)
+        self.assertIn('class="active" href="/people/writers">Зохиолч</a>',writers)
 
     def test_reversed_years(self):
         self.assertEqual(self.client.get('/movies?y1=2020&y2=2000').status_code,302)
@@ -74,6 +89,29 @@ class MovieAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json[0]['rating'], 92.4)
         self.assertIn('/movie/Dune', response.json[0]['url'])
+
+    @patch('builtins.input', return_value='no')
+    @patch('scripts.remove_lab_test_movie.run')
+    def test_sample_movie_cleanup_requires_exact_confirmation(self, run, _input):
+        run.return_value = [{'id': 'movie-1', 'year': 2026}]
+
+        remove_lab_test_movie()
+
+        self.assertEqual(run.call_args.kwargs['title'], TITLE)
+        self.assertEqual(run.call_count, 1)
+
+    @patch('builtins.input', return_value='DELETE Lab Test Movie')
+    @patch('scripts.remove_lab_test_movie.run')
+    def test_sample_movie_cleanup_deletes_only_confirmed_matches(self, run, _input):
+        run.side_effect = [
+            [{'id': 'movie-1', 'year': 2026}, {'id': 'movie-2', 'year': 2026}],
+            [],
+        ]
+
+        remove_lab_test_movie()
+
+        self.assertIn('DETACH DELETE', run.call_args.args[0])
+        self.assertEqual(run.call_args.kwargs['ids'], ['movie-1', 'movie-2'])
 
 if __name__=='__main__':
     unittest.main()
